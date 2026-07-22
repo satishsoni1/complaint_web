@@ -9,9 +9,17 @@ class ComplaintAttachment extends Model
 {
     protected $fillable = [
         'complaint_id', 'file_path', 'file_name', 'file_type', 'file_size', 'uploaded_by',
+        'stage', 'latitude', 'longitude', 'captured_at', 'ai_verdict', 'ai_confidence', 'ai_raw_response',
     ];
 
-    protected $casts = ['file_size' => 'integer'];
+    protected $casts = [
+        'file_size' => 'integer',
+        'latitude' => 'float',
+        'longitude' => 'float',
+        'captured_at' => 'datetime',
+        'ai_confidence' => 'float',
+        'ai_raw_response' => 'array',
+    ];
 
     public function complaint(): BelongsTo
     {
@@ -25,6 +33,6 @@ class ComplaintAttachment extends Model
 
     public function getFileUrlAttribute(): string
     {
-        return asset('storage/' . $this->file_path);
+        return asset('storage/'.$this->file_path);
     }
 }

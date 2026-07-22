@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
             SettingSeeder::class,
             ComplaintSeeder::class,
             AnalyticsSeeder::class,
+            WardSeeder::class,
         ]);
     }
 }

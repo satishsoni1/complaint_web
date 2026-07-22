@@ -15,6 +15,11 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
+    const PANEL_ROLES = [
+        'super_admin', 'admin', 'chief_officer', 'department_head',
+        'field_officer', 'ward_officer', 'mayor', 'employee',
+    ];
+
     protected $fillable = [
         'name', 'name_mr', 'email', 'phone', 'avatar', 'role_id',
         'ward_no', 'address', 'is_active', 'is_verified',
@@ -61,6 +66,11 @@ class User extends Authenticatable
         return $this->hasMany(Report::class, 'generated_by');
     }
 
+    public function headedDivision(): HasOne
+    {
+        return $this->hasOne(Division::class, 'head_id');
+    }
+
     public function isAdmin(): bool
     {
         return in_array($this->role?->name, ['admin', 'super_admin']);
@@ -81,15 +91,53 @@ class User extends Authenticatable
         return $this->role?->name === 'citizen' || $this->role === null;
     }
 
-    public function hasRole(string $role): bool
+    public function isChiefOfficer(): bool
     {
-        return $this->role?->name === $role;
+        return $this->role?->name === 'chief_officer';
+    }
+
+    public function isDepartmentHead(): bool
+    {
+        return $this->role?->name === 'department_head';
+    }
+
+    public function isFieldOfficer(): bool
+    {
+        return $this->role?->name === 'field_officer';
+    }
+
+    public function isWardOfficer(): bool
+    {
+        return $this->role?->name === 'ward_officer';
+    }
+
+    public function isMayor(): bool
+    {
+        return $this->role?->name === 'mayor';
+    }
+
+    public function canAccessPanel(): bool
+    {
+        return $this->role && in_array($this->role->name, self::PANEL_ROLES);
+    }
+
+    public function hasRole(string $name): bool
+    {
+        return $this->role?->name === $name;
+    }
+
+    public function hasAnyRole(array $names): bool
+    {
+        return $this->role && in_array($this->role->name, $names);
     }
 
     public function getAvatarUrlAttribute(): ?string
     {
-        if (!$this->avatar) return null;
-        return str_starts_with($this->avatar, 'http') ? $this->avatar : asset('storage/' . $this->avatar);
+        if (! $this->avatar) {
+            return null;
+        }
+
+        return str_starts_with($this->avatar, 'http') ? $this->avatar : asset('storage/'.$this->avatar);
     }
 
     public function scopeActive($query)
@@ -99,6 +147,6 @@ class User extends Authenticatable
 
     public function scopeByRole($query, string $role)
     {
-        return $query->whereHas('role', fn($q) => $q->where('name', $role));
+        return $query->whereHas('role', fn ($q) => $q->where('name', $role));
     }
 }

@@ -10,11 +10,13 @@ class ComplaintService
 {
     public function autoAssign(Complaint $complaint): void
     {
-        if (!Setting::get('auto_assign_enabled', true)) return;
+        if (! Setting::get('auto_assign_enabled', true)) {
+            return;
+        }
 
         $employee = Employee::active()
             ->where('division_id', $complaint->division_id)
-            ->withCount(['assignedComplaints as active_count' => fn($q) => $q->whereIn('status', ['assigned', 'in_progress'])])
+            ->withCount(['assignedComplaints as active_count' => fn ($q) => $q->whereIn('status', ['assigned', 'in_progress'])])
             ->orderBy('active_count')
             ->first();
 
@@ -37,7 +39,7 @@ class ComplaintService
 
     public function getStatsSummary(?int $divisionId = null): array
     {
-        $query = Complaint::query()->when($divisionId, fn($q) => $q->where('division_id', $divisionId));
+        $query = Complaint::query()->when($divisionId, fn ($q) => $q->where('division_id', $divisionId));
 
         return [
             'total' => $query->count(),

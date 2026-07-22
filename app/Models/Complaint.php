@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Events\ComplaintStatusChanged;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,7 +17,7 @@ class Complaint extends Model
         'complaint_no', 'user_id', 'division_id', 'category_id', 'assigned_to',
         'description', 'description_en', 'location', 'ward_no', 'latitude', 'longitude',
         'status', 'priority', 'media_paths', 'admin_notes', 'rejection_reason',
-        'is_anonymous', 'rating', 'feedback',
+        'is_anonymous', 'rating', 'feedback', 'progress_percent',
         'assigned_at', 'resolved_at', 'closed_at', 'due_at',
     ];
 
@@ -26,6 +27,7 @@ class Complaint extends Model
         'latitude' => 'float',
         'longitude' => 'float',
         'rating' => 'integer',
+        'progress_percent' => 'integer',
         'assigned_at' => 'datetime',
         'resolved_at' => 'datetime',
         'closed_at' => 'datetime',
@@ -44,7 +46,7 @@ class Complaint extends Model
 
         static::updated(function ($complaint) {
             if ($complaint->isDirty('status')) {
-                event(new \App\Events\ComplaintStatusChanged($complaint));
+                event(new ComplaintStatusChanged($complaint));
             }
         });
     }
@@ -53,7 +55,8 @@ class Complaint extends Model
     {
         $year = date('Y');
         $count = self::whereYear('created_at', $year)->count() + 1;
-        return 'CMP' . $year . str_pad($count, 5, '0', STR_PAD_LEFT);
+
+        return 'CMP'.$year.str_pad($count, 5, '0', STR_PAD_LEFT);
     }
 
     public function user(): BelongsTo
@@ -120,31 +123,37 @@ class Complaint extends Model
     {
         return $query->where(function ($q) use ($search) {
             $q->where('complaint_no', 'like', "%$search%")
-              ->orWhere('description', 'like', "%$search%")
-              ->orWhere('location', 'like', "%$search%");
+                ->orWhere('description', 'like', "%$search%")
+                ->orWhere('location', 'like', "%$search%");
         });
     }
 
     public function getResolutionTimeHoursAttribute(): ?float
     {
-        if (!$this->resolved_at) return null;
+        if (! $this->resolved_at) {
+            return null;
+        }
+
         return round($this->created_at->diffInMinutes($this->resolved_at) / 60, 2);
     }
 
     public function getIsOverdueAttribute(): bool
     {
-        return $this->due_at && now()->isAfter($this->due_at) && !in_array($this->status, ['resolved', 'closed']);
+        return $this->due_at && now()->isAfter($this->due_at) && ! in_array($this->status, ['resolved', 'closed']);
     }
 
     public function getMediaUrlsAttribute(): array
     {
-        if (!$this->media_paths) return [];
-        return array_map(fn($path) => asset('storage/' . $path), $this->media_paths);
+        if (! $this->media_paths) {
+            return [];
+        }
+
+        return array_map(fn ($path) => asset('storage/'.$path), $this->media_paths);
     }
 
     public function getStatusColorAttribute(): string
     {
-        return match($this->status) {
+        return match ($this->status) {
             'pending' => '#FF9800',
             'assigned' => '#2196F3',
             'in_progress' => '#9C27B0',

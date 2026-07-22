@@ -69,6 +69,105 @@
         <a href="{{ route('admin.settings.index') }}" class="nav-link @if(request()->routeIs('admin.settings.*')) active @endif">
             <i class="bi bi-gear"></i> Settings
         </a>
+        @if(auth()->user()->hasRole('super_admin') || auth()->user()->isSuperAdmin())
+        <a href="{{ route('admin.roles.index') }}" class="nav-link @if(request()->routeIs('admin.roles.*')) active @endif">
+            <i class="bi bi-shield-lock"></i> Roles & Permissions
+        </a>
+        <a href="{{ route('admin.audit-logs.index') }}" class="nav-link @if(request()->routeIs('admin.audit-logs.*')) active @endif">
+            <i class="bi bi-journal-text"></i> Audit Logs
+        </a>
+        @endif
+        @if(auth()->user()->hasRole('super_admin') || auth()->user()->hasRole('admin'))
+        <a href="{{ route('admin.wards.index') }}" class="nav-link @if(request()->routeIs('admin.wards.*')) active @endif">
+            <i class="bi bi-geo-alt"></i> Wards
+        </a>
+        <a href="{{ route('admin.escalation-rules.index') }}" class="nav-link @if(request()->routeIs('admin.escalation-rules.*')) active @endif">
+            <i class="bi bi-arrow-up-circle"></i> Escalation Rules
+        </a>
+        @endif
+
+        @if(auth()->user()->hasRole('chief_officer') || auth()->user()->isSuperAdmin())
+        <span class="nav-label">Chief Officer</span>
+        <a href="{{ route('admin.chief-officer.dashboard') }}" class="nav-link @if(request()->routeIs('admin.chief-officer.dashboard')) active @endif">
+            <i class="bi bi-speedometer"></i> CO Dashboard
+        </a>
+        <a href="{{ route('admin.chief-officer.pending') }}" class="nav-link @if(request()->routeIs('admin.chief-officer.pending')) active @endif">
+            <i class="bi bi-hourglass-split"></i> Pending Complaints
+        </a>
+        <a href="{{ route('admin.chief-officer.overdue') }}" class="nav-link @if(request()->routeIs('admin.chief-officer.overdue')) active @endif">
+            <i class="bi bi-exclamation-triangle"></i> Overdue Complaints
+        </a>
+        <a href="{{ route('admin.chief-officer.officer-performance') }}" class="nav-link @if(request()->routeIs('admin.chief-officer.officer-performance')) active @endif">
+            <i class="bi bi-bar-chart"></i> Officer Performance
+        </a>
+        <a href="{{ route('admin.chief-officer.citizen-feedback') }}" class="nav-link @if(request()->routeIs('admin.chief-officer.citizen-feedback')) active @endif">
+            <i class="bi bi-chat-square-text"></i> Citizen Feedback
+        </a>
+        <a href="{{ route('admin.chief-officer.heatmap') }}" class="nav-link @if(request()->routeIs('admin.chief-officer.heatmap')) active @endif">
+            <i class="bi bi-map"></i> Complaint Heatmap
+        </a>
+        <a href="{{ route('admin.chief-officer.monthly-reports') }}" class="nav-link @if(request()->routeIs('admin.chief-officer.monthly-reports')) active @endif">
+            <i class="bi bi-file-earmark-bar-graph"></i> Monthly Reports
+        </a>
+        <a href="{{ route('admin.meetings.index') }}" class="nav-link @if(request()->routeIs('admin.meetings.*')) active @endif">
+            <i class="bi bi-calendar-check"></i> CEO Meeting Slots
+        </a>
+        @endif
+
+        @if(auth()->user()->hasRole('department_head') || auth()->user()->isSuperAdmin())
+        <span class="nav-label">Department Head</span>
+        <a href="{{ route('admin.department-head.index') }}" class="nav-link @if(request()->routeIs('admin.department-head.index')) active @endif">
+            <i class="bi bi-diagram-3"></i> Department Complaints
+        </a>
+        <a href="{{ route('admin.department-head.monitor-staff') }}" class="nav-link @if(request()->routeIs('admin.department-head.monitor-staff')) active @endif">
+            <i class="bi bi-people"></i> Monitor Staff
+        </a>
+        <a href="{{ route('admin.department-head.report') }}" class="nav-link @if(request()->routeIs('admin.department-head.report')) active @endif">
+            <i class="bi bi-graph-up"></i> Department Report
+        </a>
+        @endif
+
+        @if(auth()->user()->hasRole('field_officer') || auth()->user()->isSuperAdmin())
+        <span class="nav-label">Field Officer</span>
+        <a href="{{ route('admin.field-officer.index') }}" class="nav-link @if(request()->routeIs('admin.field-officer.*')) active @endif">
+            <i class="bi bi-cone-striped"></i> My Assignments
+        </a>
+        @endif
+
+        @if(auth()->user()->hasRole('ward_officer') || auth()->user()->isSuperAdmin())
+        <span class="nav-label">Ward Officer</span>
+        <a href="{{ route('admin.ward-officer.index') }}" class="nav-link @if(request()->routeIs('admin.ward-officer.index')) active @endif">
+            <i class="bi bi-signpost-split"></i> Ward Complaints
+        </a>
+        <a href="{{ route('admin.ward-officer.stats') }}" class="nav-link @if(request()->routeIs('admin.ward-officer.stats')) active @endif">
+            <i class="bi bi-clipboard-data"></i> Ward Stats
+        </a>
+        <a href="{{ route('admin.ward-officer.report') }}" class="nav-link @if(request()->routeIs('admin.ward-officer.report')) active @endif">
+            <i class="bi bi-file-earmark-text"></i> Ward Report
+        </a>
+        @endif
+
+        @if(auth()->user()->hasRole('mayor') || auth()->user()->isSuperAdmin())
+        <span class="nav-label">Mayor</span>
+        <a href="{{ route('admin.mayor.dashboard') }}" class="nav-link @if(request()->routeIs('admin.mayor.dashboard')) active @endif">
+            <i class="bi bi-bank"></i> City Dashboard
+        </a>
+        <a href="{{ route('admin.mayor.department-performance') }}" class="nav-link @if(request()->routeIs('admin.mayor.department-performance')) active @endif">
+            <i class="bi bi-building"></i> Department Performance
+        </a>
+        <a href="{{ route('admin.mayor.ward-comparison') }}" class="nav-link @if(request()->routeIs('admin.mayor.ward-comparison')) active @endif">
+            <i class="bi bi-bar-chart-steps"></i> Ward Comparison
+        </a>
+        <a href="{{ route('admin.mayor.citizen-satisfaction') }}" class="nav-link @if(request()->routeIs('admin.mayor.citizen-satisfaction')) active @endif">
+            <i class="bi bi-emoji-smile"></i> Citizen Satisfaction
+        </a>
+        <a href="{{ route('admin.mayor.top-officers') }}" class="nav-link @if(request()->routeIs('admin.mayor.top-officers')) active @endif">
+            <i class="bi bi-trophy"></i> Top Officers
+        </a>
+        <a href="{{ route('admin.mayor.monthly-reports') }}" class="nav-link @if(request()->routeIs('admin.mayor.monthly-reports')) active @endif">
+            <i class="bi bi-file-earmark-bar-graph"></i> Monthly Reports
+        </a>
+        @endif
     </nav>
     <div class="mt-auto p-3" style="position: absolute; bottom: 0; width: 100%;">
         <div class="d-flex align-items-center gap-2 text-white-50 small">

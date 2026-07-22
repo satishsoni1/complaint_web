@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\AnalyzeAttachmentPhoto;
 use App\Models\AuditLog;
 use App\Models\Complaint;
+use App\Models\ComplaintAttachment;
 use App\Models\ComplaintCategory;
 use App\Models\ComplaintTimeline;
 use App\Models\Division;
 use App\Models\Employee;
+use App\Models\Setting;
 use App\Services\ComplaintService;
 use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
@@ -39,9 +42,16 @@ class ComplaintController extends Controller
             if ($employee) {
                 $query->where(function ($q) use ($employee) {
                     $q->where('assigned_to', $employee->id)
-                      ->orWhere('division_id', $employee->division_id);
+                        ->orWhere('division_id', $employee->division_id);
                 });
             }
+        } elseif ($user->isWardOfficer()) {
+            $query->where('ward_no', $user->ward_no);
+        } elseif ($user->isDepartmentHead()) {
+            $divisionId = $user->headedDivision?->id;
+            $query->where('division_id', $divisionId);
+        } elseif ($user->isChiefOfficer() || $user->isMayor()) {
+            // no filter — full visibility
         }
 
         // Filters
@@ -78,7 +88,7 @@ class ComplaintController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $complaints->map(fn($c) => $this->complaintResponse($c)),
+            'data' => $complaints->map(fn ($c) => $this->complaintResponse($c)),
             'meta' => [
                 'current_page' => $complaints->currentPage(),
                 'last_page' => $complaints->lastPage(),
@@ -102,13 +112,36 @@ class ComplaintController extends Controller
             'images' => 'sometimes|array|max:5',
             'images.*' => 'file|mimes:jpeg,jpg,png|max:5120',
             'is_anonymous' => 'sometimes|boolean',
+            'captured_at' => 'sometimes|date',
         ]);
 
+        if (Setting::get('geofence_enabled', false) && $request->filled('latitude') && $request->filled('longitude')) {
+            $centerLat = (float) Setting::get('geofence_center_lat', 0);
+            $centerLng = (float) Setting::get('geofence_center_lng', 0);
+            $radiusKm = (float) Setting::get('geofence_radius_km', 0);
+
+            $distanceKm = $this->haversineDistanceKm($centerLat, $centerLng, (float) $request->latitude, (float) $request->longitude);
+
+            if ($distanceKm > $radiusKm) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Complaints can only be submitted from within Akola city limits.',
+                ], 422);
+            }
+        }
+
         $mediaPaths = [];
+        $uploadedImages = [];
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
-                $path = $image->store('complaints/' . date('Y/m'), 'public');
+                $path = $image->store('complaints/'.date('Y/m'), 'public');
                 $mediaPaths[] = $path;
+                $uploadedImages[] = [
+                    'path' => $path,
+                    'name' => $image->getClientOriginalName(),
+                    'type' => $image->getClientMimeType(),
+                    'size' => $image->getSize(),
+                ];
             }
         }
 
@@ -145,6 +178,23 @@ class ComplaintController extends Controller
             return $complaint;
         });
 
+        foreach ($uploadedImages as $img) {
+            $attachment = ComplaintAttachment::create([
+                'complaint_id' => $complaint->id,
+                'file_path' => $img['path'],
+                'file_name' => $img['name'],
+                'file_type' => $img['type'],
+                'file_size' => $img['size'],
+                'uploaded_by' => $request->user()->id,
+                'latitude' => $request->latitude,
+                'longitude' => $request->longitude,
+                'captured_at' => $request->captured_at ?? now(),
+                'stage' => 'general',
+            ]);
+
+            AnalyzeAttachmentPhoto::dispatch($attachment)->onQueue('ai');
+        }
+
         // Auto-assign if possible
         $this->complaintService->autoAssign($complaint);
 
@@ -163,7 +213,7 @@ class ComplaintController extends Controller
     public function show(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
-        $complaint = Complaint::with(['division', 'category', 'timelines.creator', 'assignedEmployee.user', 'user'])
+        $complaint = Complaint::with(['division', 'category', 'timelines.creator', 'assignedEmployee.user', 'user', 'attachments'])
             ->findOrFail($id);
 
         if ($user->isCitizen() && $complaint->user_id !== $user->id) {
@@ -182,11 +232,11 @@ class ComplaintController extends Controller
             'complaint_no' => 'required|string',
         ]);
 
-        $complaint = Complaint::with(['division', 'category', 'timelines'])
+        $complaint = Complaint::with(['division', 'category', 'timelines', 'attachments'])
             ->where('complaint_no', $request->complaint_no)
             ->first();
 
-        if (!$complaint) {
+        if (! $complaint) {
             return response()->json(['success' => false, 'message' => 'Complaint not found'], 404);
         }
 
@@ -209,14 +259,14 @@ class ComplaintController extends Controller
         $user = $request->user();
         $complaint = Complaint::findOrFail($id);
 
-        if (!$user->isAdmin() && !$user->isEmployee()) {
+        if (! $user->isAdmin() && ! $user->isEmployee()) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
         $mediaPaths = [];
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
-                $path = $image->store('timelines/' . date('Y/m'), 'public');
+                $path = $image->store('timelines/'.date('Y/m'), 'public');
                 $mediaPaths[] = $path;
             }
         }
@@ -264,7 +314,7 @@ class ComplaintController extends Controller
     {
         $request->validate(['employee_id' => 'required|exists:employees,id']);
 
-        if (!$request->user()->isAdmin()) {
+        if (! $request->user()->isAdmin()) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
@@ -309,7 +359,7 @@ class ComplaintController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
-        if (!in_array($complaint->status, ['resolved', 'closed'])) {
+        if (! in_array($complaint->status, ['resolved', 'closed'])) {
             return response()->json(['success' => false, 'message' => 'Can only rate resolved complaints'], 422);
         }
 
@@ -327,12 +377,12 @@ class ComplaintController extends Controller
     public function getDivisions(): JsonResponse
     {
         $divisions = Division::active()
-            ->withCount(['complaints', 'complaints as pending_count' => fn($q) => $q->where('status', 'pending')])
+            ->withCount(['complaints', 'complaints as pending_count' => fn ($q) => $q->where('status', 'pending')])
             ->get();
 
         return response()->json([
             'success' => true,
-            'data' => $divisions->map(fn($d) => [
+            'data' => $divisions->map(fn ($d) => [
                 'id' => $d->id,
                 'name' => $d->name,
                 'name_mr' => $d->name_mr,
@@ -357,7 +407,7 @@ class ComplaintController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $categories->map(fn($c) => [
+            'data' => $categories->map(fn ($c) => [
                 'id' => $c->id,
                 'division_id' => $c->division_id,
                 'division_name' => $c->division?->name,
@@ -405,7 +455,7 @@ class ComplaintController extends Controller
         ];
 
         if ($detailed) {
-            $data['timelines'] = $complaint->timelines->map(fn($t) => [
+            $data['timelines'] = $complaint->timelines->map(fn ($t) => [
                 'id' => $t->id,
                 'title' => $t->title,
                 'title_mr' => $t->title_mr,
@@ -434,14 +484,36 @@ class ComplaintController extends Controller
             $data['resolution_hours'] = $complaint->resolution_time_hours;
             $data['latitude'] = $complaint->latitude;
             $data['longitude'] = $complaint->longitude;
+
+            $data['attachments'] = $complaint->attachments->map(fn ($a) => [
+                'id' => $a->id,
+                'url' => Storage::disk('public')->url($a->file_path),
+                'stage' => $a->stage,
+                'ai_verdict' => $a->ai_verdict,
+                'ai_confidence' => $a->ai_confidence,
+            ])->values()->toArray();
         }
 
         return $data;
     }
 
+    private function haversineDistanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $earthRadiusKm = 6371;
+
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+
+        $a = sin($dLat / 2) ** 2
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
+        return $earthRadiusKm * $c;
+    }
+
     private function getStatusTitle(string $status): string
     {
-        return match($status) {
+        return match ($status) {
             'assigned' => 'Complaint Assigned',
             'in_progress' => 'Work In Progress',
             'resolved' => 'Complaint Resolved',
@@ -453,7 +525,7 @@ class ComplaintController extends Controller
 
     private function getStatusTitleMr(string $status): string
     {
-        return match($status) {
+        return match ($status) {
             'assigned' => 'विभागाकडे पाठवली',
             'in_progress' => 'काम प्रगतीत आहे',
             'resolved' => 'तक्रार निकाली काढली',

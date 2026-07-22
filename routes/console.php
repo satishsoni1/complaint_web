@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\EscalateOverdueComplaints;
 use App\Jobs\ProcessAnalytics;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -16,3 +17,6 @@ Schedule::job(new ProcessAnalytics('monthly'))->monthlyOn(1, '03:00')->name('ana
 
 // Clean up expired reports
 Schedule::command('model:prune')->daily();
+
+// Escalate overdue complaints per SLA rules
+Schedule::job(new EscalateOverdueComplaints)->everyThirtyMinutes()->name('escalate-overdue');

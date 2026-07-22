@@ -12,13 +12,13 @@ class CheckRole
     {
         $user = $request->user();
 
-        if (!$user || !$user->role) {
+        if (! $user || ! $user->role) {
             return $request->expectsJson()
                 ? response()->json(['success' => false, 'message' => 'Unauthorized'], 403)
                 : redirect()->route('admin.login');
         }
 
-        if (!in_array($user->role->name, $roles)) {
+        if ($user->role->name !== 'super_admin' && ! in_array($user->role->name, $roles)) {
             return $request->expectsJson()
                 ? response()->json(['success' => false, 'message' => 'Insufficient permissions'], 403)
                 : abort(403, 'Insufficient permissions');

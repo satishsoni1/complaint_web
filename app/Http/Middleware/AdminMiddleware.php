@@ -12,15 +12,17 @@ class AdminMiddleware
     {
         $user = auth()->user();
 
-        if (!$user || (!$user->isAdmin() && !$user->isEmployee())) {
+        if (! $user || ! $user->canAccessPanel()) {
             if ($request->expectsJson()) {
                 return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
             }
+
             return redirect()->route('admin.login')->with('error', 'You do not have access to the admin panel.');
         }
 
-        if (!$user->is_active) {
+        if (! $user->is_active) {
             auth()->logout();
+
             return redirect()->route('admin.login')->with('error', 'Your account has been disabled.');
         }
 

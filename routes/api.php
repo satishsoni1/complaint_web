@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ChatbotController;
 use App\Http\Controllers\Api\ComplaintController;
+use App\Http\Controllers\Api\MeetingController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SettingController;
@@ -53,6 +56,18 @@ Route::prefix('v1')->group(function () {
         Route::get('/analytics/daily', [AnalyticsController::class, 'daily']);
         Route::get('/analytics/weekly', [AnalyticsController::class, 'weekly']);
         Route::get('/analytics/monthly', [AnalyticsController::class, 'monthly']);
+
+        // AI-assisted complaint categorization
+        Route::post('/ai/suggest', [AiController::class, 'suggest']);
+
+        // Multilingual chatbot: track or file complaints via conversation
+        Route::post('/chatbot/message', [ChatbotController::class, 'message']);
+
+        // CEO meeting slot booking
+        Route::get('/meetings/slots', [MeetingController::class, 'slots']);
+        Route::post('/meetings/slots/{id}/book', [MeetingController::class, 'book']);
+        Route::get('/meetings/my-bookings', [MeetingController::class, 'myBookings']);
+        Route::post('/meetings/bookings/{id}/cancel', [MeetingController::class, 'cancelBooking']);
 
         // Reports (admin only)
         Route::middleware('role:admin,super_admin')->group(function () {

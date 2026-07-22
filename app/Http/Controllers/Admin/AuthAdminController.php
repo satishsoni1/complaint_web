@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use App\Models\User;
 
 class AuthAdminController extends Controller
 {
@@ -15,6 +15,7 @@ class AuthAdminController extends Controller
         if (auth()->check() && auth()->user()->isAdmin()) {
             return redirect()->route('admin.dashboard');
         }
+
         return view('admin.auth.login');
     }
 
@@ -27,15 +28,15 @@ class AuthAdminController extends Controller
 
         $user = User::where('email', $request->email)->with('role')->first();
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (! $user || ! Hash::check($request->password, $user->password)) {
             return back()->withErrors(['email' => 'Invalid credentials'])->withInput();
         }
 
-        if (!$user->is_active) {
+        if (! $user->is_active) {
             return back()->withErrors(['email' => 'Account is inactive'])->withInput();
         }
 
-        if (!$user->isAdmin() && !$user->isEmployee()) {
+        if (! $user->canAccessPanel()) {
             return back()->withErrors(['email' => 'You are not authorized to access the admin panel'])->withInput();
         }
 
@@ -49,6 +50,7 @@ class AuthAdminController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         return redirect()->route('admin.login');
     }
 }

@@ -15,7 +15,10 @@ class Setting extends Model
     {
         return Cache::remember("setting_{$key}", 3600, function () use ($key, $default) {
             $setting = self::where('key', $key)->first();
-            if (!$setting) return $default;
+            if (! $setting) {
+                return $default;
+            }
+
             return self::castValue($setting->value, $setting->type);
         });
     }
@@ -31,9 +34,10 @@ class Setting extends Model
 
     private static function castValue($value, string $type)
     {
-        return match($type) {
+        return match ($type) {
             'boolean' => (bool) $value,
             'integer' => (int) $value,
+            'float' => (float) $value,
             'json' => json_decode($value, true),
             default => $value,
         };
@@ -44,7 +48,7 @@ class Setting extends Model
         return Cache::remember('public_settings', 3600, function () {
             return self::where('is_public', true)
                 ->get()
-                ->mapWithKeys(fn($s) => [$s->key => self::castValue($s->value, $s->type)])
+                ->mapWithKeys(fn ($s) => [$s->key => self::castValue($s->value, $s->type)])
                 ->toArray();
         });
     }

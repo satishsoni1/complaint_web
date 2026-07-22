@@ -29,6 +29,13 @@ class SettingSeeder extends Seeder
             ['key' => 'default_sla_hours', 'value' => '48', 'type' => 'integer', 'group' => 'complaints', 'label' => 'Default SLA (hours)', 'is_public' => true],
             ['key' => 'max_images_per_complaint', 'value' => '5', 'type' => 'integer', 'group' => 'complaints', 'label' => 'Max Images per Complaint', 'is_public' => true],
             ['key' => 'allow_anonymous_complaints', 'value' => '0', 'type' => 'boolean', 'group' => 'complaints', 'label' => 'Allow Anonymous Complaints', 'is_public' => true],
+            // Geofence (Akola city limits)
+            ['key' => 'geofence_center_lat', 'value' => '20.7002', 'type' => 'float', 'group' => 'geofence', 'label' => 'Geofence Center Latitude', 'is_public' => true],
+            ['key' => 'geofence_center_lng', 'value' => '77.0082', 'type' => 'float', 'group' => 'geofence', 'label' => 'Geofence Center Longitude', 'is_public' => true],
+            ['key' => 'geofence_radius_km', 'value' => '25', 'type' => 'float', 'group' => 'geofence', 'label' => 'Geofence Radius (km)', 'is_public' => true],
+            ['key' => 'geofence_enabled', 'value' => '1', 'type' => 'boolean', 'group' => 'geofence', 'label' => 'Enable Geofence Check', 'is_public' => true],
+            // AI
+            ['key' => 'ai_features_enabled', 'value' => '1', 'type' => 'boolean', 'group' => 'ai', 'label' => 'Enable AI Features', 'is_public' => true],
         ];
 
         foreach ($settings as $setting) {
